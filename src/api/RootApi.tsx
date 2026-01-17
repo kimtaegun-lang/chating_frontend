@@ -20,13 +20,12 @@ const doRefresh = () => {
                 return res;
             })
             .catch(err => {
-                // 409 error
                 if (err.response?.status === 409) {
                     console.log('토큰이 아직 유효합니다.');
-                    return Promise.resolve(); 
+                    return Promise.resolve();
                 }
-                
-              console.log('토큰 갱신 실패:', err);
+                console.log('토큰 갱신 실패:', err);
+                throw err;  
             })
             .finally(() => {
                 refreshPromise = null;
@@ -63,36 +62,32 @@ api.interceptors.response.use(
     async (error: AxiosError) => {
         const originalRequest = error.config as any;
 
-        // /api/refresh의 409는 여기서 처리
-        if (originalRequest?.url?.includes('/api/refresh')) {
-            if (error.response?.status === 409) {
-                console.log('토큰이 아직 유효합니다.');
-                return Promise.resolve({ data: {} }); // ← 빈 응답 반환
-            }
-            return Promise.reject(error);
-        }
-
-        // 409 토큰 유효, 무시하고 계속
+        // 409는 토큰 유효 (무시)
         if (error.response?.status === 409) {
-            console.log('토큰이 아직 유효합니다. 요청을 계속합니다.');
+            console.log('토큰이 아직 유효합니다.');
+            if (originalRequest?.url?.includes('/api/refresh')) {
+                return Promise.resolve({ data: {} });
+            }
             return api(originalRequest);
         }
-
-         // 403 refresh 토큰 만료 → 로그아웃
+        
+        // 403은 무조건 로그아웃
         if (error.response?.status === 403) {
             sessionStorage.clear();
             alert('세션이 만료되었습니다. 다시 로그인해주세요.');
             window.location.href = '/member/signIn';
+            return Promise.reject(error);
         }
-        
-        // 401 refresh 한 번 시도
+
+        // 401은 refresh 시도
         if (error.response?.status === 401 && !originalRequest._retry) {
             originalRequest._retry = true;
             try {
                 await doRefresh();
                 return api(originalRequest);
-            } catch (e) {
-                return Promise.reject(e);
+            } catch (refreshError) {
+                // refresh 실패 → 위의 403 처리로 감
+                return Promise.reject(refreshError);
             }
         }
 
