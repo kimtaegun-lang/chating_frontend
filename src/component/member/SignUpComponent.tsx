@@ -3,7 +3,7 @@ import { userInfo } from "..";
 import { signUp } from "../../api/MemberApi";
 import { useNavigate } from "react-router-dom";
 import Loading from "../common/Loading";
-
+import "../../css/SignUp.css";
 const SignUpComponent = () => {
   const [userData, setUserData] = useState<userInfo>({
     memId: "",
